@@ -11,6 +11,7 @@ import { phrase } from "./phrases.ts";
 
 export type ClaudeHookEvent = {
   hook_event_name?: string;
+  codexAnswered?: boolean;
   session_id?: string;
   cwd?: string;
   tool_name?: string;
@@ -116,6 +117,7 @@ type Session = { end: () => void; title: string; cwd?: string; at: number; sourc
 
 export class ClaudeHooks {
   private sessions = new Map<string, Session>();
+  private lastCodexReply = new Map<string, number>();
   private sweep?: ReturnType<typeof setInterval>;
 
   private activity: ActivityLike;
@@ -174,6 +176,19 @@ export class ClaudeHooks {
           return;
         }
         if (!had) return;
+        // A Codex turn ending is not evidence that the user's work is finished.
+        if (source === "codex") {
+          if (!ev.codexAnswered) return;
+          const now = this.now();
+          for (const [key, at] of this.lastCodexReply) {
+            if (now - at >= 60000) this.lastCodexReply.delete(key);
+          }
+          const key = ev.cwd || id;
+          if (this.lastCodexReply.has(key)) return;
+          this.lastCodexReply.set(key, now);
+          this.bubble({ id: `codex-reply-${id}`, kind: "info", ttlMs: 6000, text: `Codex 답변이 도착했어요. ${where}`.trim() });
+          return;
+        }
         const text = this.say("claude_done", { project: where });
         notify({ source, key: `claude-done:${id}:${this.now()}`, account: project || undefined, title: text });
         this.bubble({ id: `claude-done-${id}`, kind: "done", ttlMs: 10e3, text });

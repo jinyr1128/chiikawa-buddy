@@ -82,16 +82,40 @@ export class Inbox {
   }
 
   list(opts: { source?: string; unreadOnly?: boolean; limit?: number } = {}): InboxItem[] {
-    let xs = this.items;
+    let xs = this.visibleItems();
     if (opts.source) xs = xs.filter((x) => x.source === opts.source);
     if (opts.unreadOnly) xs = xs.filter((x) => !x.read);
     return xs.slice(0, Math.max(1, Math.min(MAX_ITEMS, opts.limit ?? MAX_ITEMS)));
   }
 
-  unread(): number { return this.items.filter((x) => !x.read).length; }
+  // Keep old records intact. Display noisy Codex stop notices once per project.
+  private replyGroup(x: InboxItem): string | undefined {
+    if (x.source !== "codex" || !x.key.startsWith("claude-done:")) return undefined;
+    return x.account || x.key.slice(0, x.key.lastIndexOf(":"));
+  }
+
+  private visibleItems(): InboxItem[] {
+    const groups = new Map<string, InboxItem>();
+    const result: InboxItem[] = [];
+    for (const item of this.items) {
+      const key = this.replyGroup(item);
+      if (!key) { result.push(item); continue; }
+      const existing = groups.get(key);
+      if (existing) {
+        existing.read = existing.read && item.read;
+        continue;
+      }
+      const summary = { ...item, title: "이전 Codex 응답 알림" };
+      groups.set(key, summary);
+      result.push(summary);
+    }
+    return result;
+  }
+
+  unread(): number { return this.visibleItems().filter((x) => !x.read).length; }
   unreadBySource(): Record<string, number> {
     const out: Record<string, number> = {};
-    for (const x of this.items) if (!x.read) out[x.source] = (out[x.source] ?? 0) + 1;
+    for (const x of this.visibleItems()) if (!x.read) out[x.source] = (out[x.source] ?? 0) + 1;
     return out;
   }
 
@@ -99,8 +123,15 @@ export class Inbox {
   mark(ids: string[] | "all", read = true, source?: string): number {
     let n = 0;
     const want = ids === "all" ? null : new Set(ids);
+    const groups = new Set<string>();
+    if (want) {
+      for (const x of this.items) {
+        const key = this.replyGroup(x);
+        if (key && want.has(x.id)) groups.add(key);
+      }
+    }
     for (const x of this.items) {
-      if (want ? !want.has(x.id) : source ? x.source !== source : false) continue;
+      if (want ? !want.has(x.id) && !groups.has(this.replyGroup(x) ?? "") : source ? x.source !== source : false) continue;
       if (x.read !== read) { x.read = read; n++; }
     }
     if (n) this.changed();

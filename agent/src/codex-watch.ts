@@ -7,7 +7,7 @@ import { basename, join } from "node:path";
 import type { ClaudeHookEvent } from "./claude-hooks.ts";
 
 type HooksLike = { handle(ev: ClaudeHookEvent & { limit_when?: string }, source?: "claude" | "codex" | "hermes"): void };
-type FileState = { offset: number; rest: string; thread: string; cwd?: string; limitWhen?: string };
+type FileState = { child?: boolean; finalAnswer?: boolean; turnId?: string; offset: number; rest: string; thread: string; cwd?: string; limitWhen?: string };
 
 export const CODEX_DIR = join(homedir(), ".codex", "sessions");
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -106,8 +106,19 @@ export class CodexWatch {
     let d: any;
     try { d = JSON.parse(raw); } catch { return; }
     const p = d?.payload && typeof d.payload === "object" ? d.payload : {};
-    if (d.type === "session_meta") { st.thread = String(p.id ?? p.session_id ?? st.thread); st.cwd = p.cwd ?? st.cwd; return; }
+    if (d.type === "session_meta") {
+      st.child = !!p.source?.subagent || p.source === "subagent" || !!p.parent_thread_id;
+      st.thread = String(p.id ?? p.session_id ?? st.thread); st.cwd = p.cwd ?? st.cwd; return; }
     if (d.type === "turn_context") { st.cwd = p.cwd ?? st.cwd; return; }
+    if (st.child) return;
+    if (d.type === "event_msg" && p.type === "task_started") {
+      st.turnId = p.turn_id;
+      st.finalAnswer = false;
+    }
+    if (d.type === "response_item" && p.type === "message" && p.role === "assistant" && p.phase === "final_answer") {
+      st.finalAnswer = true;
+      return;
+    }
     const session_id = `codex:${st.thread || "?"}`;
     const base = { session_id, cwd: st.cwd };
     if (d.type === "event_msg" && p.type === "task_started") { st.limitWhen = undefined; this.hooks.handle({ ...base, hook_event_name: "UserPromptSubmit" }, "codex"); return; }
@@ -127,7 +138,11 @@ export class CodexWatch {
       return;
     }
     if (d.type === "event_msg" && (p.type === "task_complete" || p.type === "turn_aborted")) {
-      this.hooks.handle({ ...base, hook_event_name: "Stop", ...(st.limitWhen !== undefined ? { limit_when: st.limitWhen } : {}) }, "codex");
+      if (st.turnId && p.turn_id && st.turnId !== p.turn_id) return;
+      const answered = p.type === "task_complete" && st.finalAnswer === true;
+      st.finalAnswer = false;
+      st.turnId = undefined;
+      this.hooks.handle({ ...base, codexAnswered: answered, hook_event_name: "Stop", ...(st.limitWhen !== undefined ? { limit_when: st.limitWhen } : {}) }, "codex");
       st.limitWhen = undefined;
     }
   }

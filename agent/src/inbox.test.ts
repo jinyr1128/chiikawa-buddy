@@ -55,3 +55,18 @@ test("notify: 꽂힌 알림함이 없으면 조용히 false", () => {
   assert.equal(notify({ source: "mail", key: "z", title: "z" }), true);
   setInbox(null);
 });
+
+test("Codex 이전 완료 알림만 프로젝트로 묶고 읽음 표시를 함께 반영한다", () => {
+  const box = new Inbox();
+  for (let i = 0; i < 36; i++) {
+    box.add({ source: "codex", account: "demo", key: `claude-done:codex:s${i}:1`, title: "끝" });
+  }
+  box.add({ source: "codex", account: "demo", key: "claude-wait:codex:s:2", title: "승인" });
+  box.add({ source: "slack", account: "demo", key: "other", title: "질문" });
+  assert.equal(box.unread(), 3);
+  assert.equal(box.unreadBySource().codex, 2);
+  const summary = box.list().find(x => x.key.startsWith("claude-done:"))!;
+  assert.equal(box.mark([summary.id]), 36);
+  assert.equal(box.unread(), 2);
+  assert.equal(box.list({ unreadOnly: true, source: "codex" })[0].title, "승인");
+});

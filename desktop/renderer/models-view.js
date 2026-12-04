@@ -251,7 +251,13 @@ export function mountModels({ section, h, cy, getSisa, onSisa, gotoSetup }) {
         h('p', { text: `${PROVIDER_TITLE[provider]} 로그인 확인됨 · 치이카와 매니저에서 사용할 수 있어요` }),
         h('button.primary', { type: 'button', disabled: busy, text: `${PROVIDER_TITLE[provider]} 연결해서 사용`, onclick: () => connectCli(agent) })));
     }
-    kids.push(h('button.ghost', { type: 'button', text: 'AI 연결 추가', onclick: gotoSetup }));
+    if (!connected.includes('gemini')) {
+      kids.push(h('div.card.models-card', null,
+        h('h3', { text: 'Google Gemini' }),
+        h('p', { text: 'Google AI Studio에서 발급한 본인 API 키로 채팅과 브리핑을 연결해요.' }),
+        h('button.primary', { type: 'button', disabled: busy, text: 'Gemini 연결', onclick: () => gotoSetup('gemini') })));
+    }
+    kids.push(h('button.ghost', { type: 'button', text: 'AI 연결 추가', onclick: () => gotoSetup() }));
     kids.push(voiceCard(), cannedCard());
     if (note) kids.push(h('p.muted.small.models-note', { role: 'status', text: note }));
     if (connected.length) {

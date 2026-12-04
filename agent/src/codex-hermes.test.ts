@@ -65,3 +65,38 @@ test('기존 Codex 대화를 둘 이상 이어도 세션 식별자가 충돌하�
   assert.equal(seen.length, 2);
   assert.notEqual(seen[0].session_id, seen[1].session_id);
 });
+
+test("Codex 중단·하위 작업·이전 턴 종료는 완료 알림을 만들지 않고 최종 답변만 한 번 표시한다", async () => {
+  const { ClaudeHooks } = await import("./claude-hooks.ts");
+  const { Inbox, setInbox } = await import("./inbox.ts");
+  const inbox = new Inbox();
+  const bubbles: string[] = [];
+  const hooks = new ClaudeHooks({ begin: () => () => {}, play: () => ({}) },
+    b => { bubbles.push(b.text); return "id"; });
+  setInbox(inbox);
+  try {
+    const watcher = new CodexWatch(hooks);
+    const state = { thread: "demo", offset: 0, rest: "" };
+    const emit = (type: string, payload: object) => watcher.line(state, JSON.stringify({ type, payload }));
+    emit("session_meta", { id: "child", source: { subagent: {} } });
+    emit("event_msg", { type: "task_started" });
+    assert.equal(hooks.active(), 0);
+    emit("session_meta", { id: "parent", cwd: "/demo" });
+    emit("event_msg", { type: "task_started", turn_id: "1" });
+    emit("event_msg", { type: "turn_aborted", turn_id: "1" });
+    emit("event_msg", { type: "task_started", turn_id: "2" });
+    emit("event_msg", { type: "task_complete", turn_id: "1" });
+    assert.equal(hooks.active(), 1);
+    emit("event_msg", { type: "task_complete", turn_id: "2" });
+    assert.equal(bubbles.length, 0);
+    for (let i = 0; i < 36; i++) {
+      emit("event_msg", { type: "task_started" });
+      emit("response_item", { type: "message", role: "assistant", phase: "final_answer" });
+      emit("event_msg", { type: "task_complete" });
+    }
+    assert.equal(bubbles.length, 1);
+    assert.match(bubbles[0], /답변/);
+    assert.equal(inbox.unread(), 0);
+    assert.equal(hooks.active(), 0);
+  } finally { hooks.stop(); setInbox(null); }
+});

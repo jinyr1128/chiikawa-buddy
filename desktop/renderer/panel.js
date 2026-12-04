@@ -3419,7 +3419,14 @@ cy.onSisa?.((v) => {
   if (section === 'setup') { setupKey = ''; renderSetupView(false); }
   loadCalendars(); // 설정 창에서 캘린더를 뺐을 수도 있다
 });
-const modelsView = mountModels({ section: $('sec-models'), h, cy, getSisa: () => sisa, onSisa: applySisa, gotoSetup: () => openSetup() });
+const modelsView = mountModels({ section: $('sec-models'), h, cy, getSisa: () => sisa, onSisa: applySisa, gotoSetup: provider => {
+  if (provider !== 'gemini') return openSetup('brain');
+  clearApiDraft();
+  keyStatus = '';
+  keyNote = '';
+  setupLink = provider;
+  openSetup(phaseAfterBrain(provider));
+} });
 
 goto(section);
 renderAll();
