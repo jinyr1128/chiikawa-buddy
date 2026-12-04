@@ -42,7 +42,8 @@ import { checkLlm, listModels, gskLoginKey, KEY_REQ } from './src/llm-check.js';
 import { okPickModel, okPickProvider, chatPickBody } from './src/chat-pick.js';
 import { KEY_PROVIDERS, normalizeSisa, publicView, withKey, withCli, withGsk, withSkip, withoutProvider, activeProvider, withModels, withVoice, connectedProviders, daemonBrainPatch, withDaemonBrain, settingsBrainBody } from './src/sisa-store.js';
 import { personaFor } from './src/persona.js';
-import { okCharacter, characterName, appName } from './src/character.js';
+import { createWeatherFriends } from './src/weather-friends.js';
+import { okCharacter, characterName, characterAssets, appName } from './src/character.js';
 import { applyCharacters } from './src/character-registry.js';
 import { normStatus, brainView, sameView } from './src/brain-state.js';
 import { isAskId } from './src/quick-ask.js';
@@ -1286,6 +1287,10 @@ function setDockMenu() {
 
 // 설정 창에서 캐릭터를 바꿈(데몬 state.character) → 앱 이름·메뉴·트레이·창 제목·패널(아이콘·정해진 말)
 // force: 같은 id 라도 이름·그림이 바뀌었을 수 있다(캐릭터 목록을 새로 받음)
+function weatherPresenter() {
+  const assets = characterAssets(charId);
+  return { id: charId, name: who(), portrait: assets.open };
+}
 function onCharacter(id, force = false) {
   wantChar = id;
   setTimeout(rebuildTrayMenu, 0); // 메뉴 막대 「캐릭터 바꾸기」 체크 표시
@@ -1299,6 +1304,9 @@ function onCharacter(id, force = false) {
   setDockMenu();
   if (panel && !panel.isDestroyed()) panel.setTitle(appTitle());
   sendPanel('character', { id: charId });
+  const presenter = weatherPresenter();
+  sendPanel('weather-presenter', presenter);
+  if (weatherWindow && !weatherWindow.isDestroyed()) weatherWindow.webContents.send('weather-presenter', presenter);
   sendSession('character', { id: charId });
   sendPanel('sisa', sisaPublic(normalizeSisa(readSisa()))); // 말투 글 기본값도 그 캐릭터 것
 }
@@ -1490,7 +1498,34 @@ function endDrag() {
 // 우리 창에서 온 IPC 만 받는다
 const fromOurs = (e) => e.sender === win?.webContents || e.sender === panel?.webContents || e.sender === sessionWin?.webContents;
 const fromDebug = (e) => e.sender === debugWin?.webContents;
+let weatherWindow;
+function openWeatherFriends() {
+  if (weatherWindow && !weatherWindow.isDestroyed()) {
+    weatherWindow.show(); weatherWindow.focus(); return;
+  }
+  weatherWindow = new BrowserWindow({
+    title: '날씨 친구들', width: 304, height: 180, minWidth: 250, minHeight: 150,
+    alwaysOnTop: true, show: false, autoHideMenuBar: true,
+    webPreferences: { spellcheck: false, preload: path.join(__dirname, 'preload-weather.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false }
+  });
+  weatherWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  weatherWindow.webContents.on('will-navigate', e => e.preventDefault());
+  weatherWindow.once('ready-to-show', () => weatherWindow?.show());
+  weatherWindow.on('closed', () => { weatherWindow = null; });
+  weatherWindow.loadFile(path.join(__dirname, 'renderer/weather-window.html'));
+}
 function setupIPC() {
+  const currentWeather = createWeatherFriends(async () => {
+    const response = await request('GET', '/settings');
+    if (!response?.ok) throw Error('지역 설정 확인 실패');
+    return response.data?.weather?.place;
+  }, (url, options) => net.fetch(url, options));
+  ipcMain.handle('weather-friends-current', async e => {
+    if (e.sender !== weatherWindow?.webContents && e.sender !== panel?.webContents) return denied();
+    try { return { ...await currentWeather(), presenter: weatherPresenter() }; }
+    catch { return { phase: 'failed' }; }
+  });
+  ipcMain.on('weather-friends-open', e => { if (e.sender === panel?.webContents) openWeatherFriends(); });
   let meetingQueue=Promise.resolve();
   function updateMeetingTasks(pin) {
     const run=async()=>{

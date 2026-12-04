@@ -1,0 +1,12 @@
+weather-friends { display:flex; align-items:center; gap:14px; min-height:90px; color:inherit; }
+weather-friends div { display:grid; gap:5px; }
+weather-friends strong { font-size:1.05em; }
+weather-friends small { opacity:.72; font-size:11px; }
+.weather-greeting { font-size:12px; line-height:1.35; overflow-wrap:anywhere; }
+.weather-symbol { position:absolute; right:0; bottom:0; font-size:19px; line-height:1.3; filter:drop-shadow(0 1px 2px #0004); }
+.weather-sky { position:relative; flex:none; width:86px; height:86px; display:grid; place-items:center; overflow:visible; border-radius:50%; background:radial-gradient(ellipse at 30% 20%,#f1fcff,#a6d5e8 66%,#9bcbb2); }
+.weather-sky.night { background:radial-gradient(ellipse at 30% 20%,#676297,#3b4269 62%,#26283c); }
+.weather-sky img { width:76%; height:78%; object-fit:contain; }
+body.weather-window { color-scheme:light dark; font:15px system-ui,sans-serif; background:Canvas; color:CanvasText; margin:0; padding:12px; }
+.weather-window weather-friends { justify-content:center; min-height:calc(100vh - 24px); }
+.weather-window .weather-sky { width:min(40vw,55vh); height:min(40vw,55vh); }

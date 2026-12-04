@@ -1,5 +1,6 @@
 // 홈: 열자마자 지금 상황을 한눈에 — 지금 하는 일(Claude·Codex·Hermes) · 확인할 알림 · 오늘 일정 · 오늘 할 일 · 최근 브리핑 · 연결 상태 한 줄
 // 연결은 문제 있을 때만 눈에 띄게(초록 점 = 됨, 회색 = 안 씀, 주황 = 확인 필요). 눌러서 「연결 관리」로.
+import './weather-friends.js';
 import { inboxIcon, inboxSourceLabel } from '../src/inbox.js';
 import { relativeTime } from '../src/dashboard.js';
 
@@ -8,6 +9,7 @@ const CAP = { calendar: '캘린더', mail: '메일', slack: 'Slack', issues: '�
 const fmtTime = (iso) => new Date(iso).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
 
 export function createHomeView({ h, cy, el, goto, renderMd, who }) {
+  const weather = h('weather-friends', { 'aria-label': '현재 지역 날씨' });
   let visible = false;
   let data = { activity: null, inbox: [], unread: 0, events: [], notion: null, dnd: null, usage: null };
   let vm = null;
@@ -155,7 +157,7 @@ export function createHomeView({ h, cy, el, goto, renderMd, who }) {
     if (!visible) return;
     el.replaceChildren(
       headRow(),
-      h('div.home-grid', {}, nowCard(), usageCard(), inboxCard(), calendarCard(), todayCard()),
+      h('div.home-grid', {}, nowCard(), card('날씨 친구들', [weather], link('작은 창 열기', () => cy.openWeatherFriends())), usageCard(), inboxCard(), calendarCard(), todayCard()),
       briefingCard(),
       connRow(),
     );

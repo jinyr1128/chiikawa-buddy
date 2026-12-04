@@ -8,6 +8,9 @@ const on = (channel) => (cb) => {
 };
 
 contextBridge.exposeInMainWorld('cy', {
+  onWeatherPresenter: on('weather-presenter'),
+  weatherFriends: () => ipcRenderer.invoke('weather-friends-current'),
+  openWeatherFriends: () => ipcRenderer.send('weather-friends-open'),
   onConnection: on('connection'),
   onDashboard: on('dashboard'),
   onInbox: on('inbox'),
