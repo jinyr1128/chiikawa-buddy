@@ -1,3 +1,4 @@
+import {stagePresets} from '../desktop/scripts/bundled-presets.mjs';
 // 윈도우 배포본 만들기: 데몬(agent/)까지 든 ChiikawaManager.exe 앱 폴더 → 휴대용 zip + Squirrel.Windows 설치 파일(Setup.exe).
 // desktop/scripts/dist.mjs(맥 dmg)를 윈도우용으로 옮긴 것. 윈도우에서만 돈다(Squirrel 도구가 윈도우 실행 파일이라).
 // 사용: node windows/dist-win.mjs                  (이 PC 의 아키텍처. 배포 기본은 x64 라 보통 --arch=x64 를 붙인다)
@@ -128,6 +129,13 @@ step('캐릭터 그림 준비');
 execFileSync(process.execPath, [path.join(DESKTOP, 'scripts', 'sync-character-lines.mjs')], { stdio: 'inherit' });
 const ASSETS = path.join(STAGE, 'assets');
 fs.cpSync(path.join(REPO, 'assets'), ASSETS, { recursive: true, filter: (src) => !['.DS_Store', 'Thumbs.db'].includes(path.basename(src)) });
+stagePresets(ASSETS);
+const BIN = path.join(STAGE,'bin');
+fs.mkdirSync(BIN,{recursive:true});
+const helper = path.join(BIN,'typing-activity.exe');
+run(path.join(process.env.SystemRoot,'Microsoft.NET','Framework64','v4.0.30319','csc.exe'),
+  ['/nologo','/target:exe','/optimize+','/r:System.Windows.Forms.dll','/out:'+helper,path.join(REPO,'windows','typing-activity.cs')]);
+run(helper,['--self-test']);
 
 // 3) 아이콘(.ico): 개인 그림(~/.cy-agent/assets)이 아니라 레포 그림으로
 step('아이콘 만들기');
@@ -157,7 +165,7 @@ const paths = await packager({
     const q = p.replace(/\\/g, '/');
     return q !== '' && !KEEP.some((re) => re.test(q));
   },
-  extraResource: [AGENT, ASSETS],
+  extraResource: [AGENT, ASSETS, BIN],
   win32metadata: {
     CompanyName: AUTHORS,
     FileDescription: APP_NAME, // Squirrel 바로 가기 이름도 여기서 온다
@@ -170,7 +178,7 @@ const paths = await packager({
 const APP = paths[0];
 // 데몬 런타임 의존성(agent/package.json dependencies — 메일 imapflow 등)과 데몬이 읽는 캐릭터 파일(clips.json·lines.json)도 들었나
 const AGENT_DEPS = Object.keys(JSON.parse(fs.readFileSync(path.join(REPO, 'agent', 'package.json'), 'utf8')).dependencies ?? {});
-for (const need of [`${EXE_NAME}.exe`, 'resources/app.asar', 'resources/agent/src/main.ts', 'resources/assets/character/eyes_open.png',
+for (const need of [`${EXE_NAME}.exe`, 'resources/app.asar', 'resources/bin/typing-activity.exe', 'resources/assets/presets/characters/u-c2b50b46/character.json', 'resources/agent/src/main.ts', 'resources/assets/character/eyes_open.png',
   'resources/assets/characters/clips.json', 'resources/assets/characters/lines.json',
   `resources/agent/node_modules/@anthropic-ai/${SDK_BIN}`, ...AGENT_DEPS.map((d) => `resources/agent/node_modules/${d}/package.json`)]) {
   if (!fs.existsSync(path.join(APP, need))) throw new Error(`앱 폴더에 ${need} 가 없어요 (${APP})`);

@@ -1,6 +1,6 @@
 # 🐹 치이카와 매니저
 
-바탕화면 구석에 치이카와 친구들이 살면서, **AI(Claude Code·Codex·Hermes)가 일하는 모습을 캐릭터 대사로 실시간 중계**하고 **메일·Slack·캘린더·노션·GitHub 알림**을 한곳에 모아 주는 맥 데스크톱 매니저예요.
+바탕화면 구석에 치이카와 친구들이 살면서, **AI(Claude Code·Codex·Hermes)가 일하는 모습을 캐릭터 대사로 실시간 중계**하고 **메일·Slack·캘린더·노션·GitHub 알림**을 한곳에 모아 주는 맥·윈도우 데스크톱 매니저예요.
 
 <img src="docs/images/hero.png" alt="왼쪽: 치이카와가 「login.ts 읽는 중」이라고 말하며 일하는 모습. 가운데: 우사기가 노란 말풍선으로 일하는 모습. 오른쪽: 하치와레 위로 Claude 완료·메일·Slack 알림 카드가 쌓인 모습">
 
@@ -8,6 +8,8 @@
 > [시사 비서(shisa-agent)](https://github.com/cheo0y/shisa-agent)(MIT)를 바탕으로 만들었어요.
 
 ---
+
+**[v0.7.5 캐릭터와 타이핑 반응](docs/releases/v0.7.5.md)** · [윈도우 설치판](../../releases/tag/v0.7.5-windows)과 맥 앱에 짭몽가 등 추가 캐릭터 12종을 포함했어요.
 
 **[v0.7.4 Codex 알림 개선과 Gemini 연결](docs/releases/v0.7.4.md)** · AI 설정에서 Gemini 연결을 누르고 본인의 Google AI Studio API 키를 입력하세요.
 

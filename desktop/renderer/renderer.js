@@ -1,3 +1,4 @@
+import { typingFriends } from '../src/typing-friends.js';
 import { motionLine, statusNames } from '../src/motion-voice.js';
 import { MOTIONS } from '../src/motion-catalog.js';
 import { motionView, nextMotionIndex, idleDelay } from '../src/ambient-motion.js';
@@ -128,6 +129,8 @@ let typingActive = false, animationBusy = false, ambientIndex = 0;
 let typingEnabled = localStorage.getItem('cy-typing-motion') !== 'off';
 function ambientPack() {
   const meta = charMeta[charA.id];
+  const friend = ({'카니':'kani','시사':'shisa','랏코':'rakko'})[meta?.name] ?? charA.id;
+  if (Object.hasOwn(typingFriends,friend)) return typingFriends[friend];
   // Existing custom characters keep their own work clips and identity.
   const family = charA.id === 'chiikawa' || meta?.from === 'chiikawa' ? 'chiikawa'
     : charA.id === 'momonga' || meta?.name === '짭몽가' ? 'momonga' : null;
@@ -137,7 +140,7 @@ let typingIndex = -1;
 function reactionList(kind) {
   const pack = ambientPack();
   if (!pack) return [];
-  if (kind !== 'typing') return pack[kind] ?? [];
+  if (!pack.all || kind !== 'typing') return pack[kind] ?? [];
   const names = pack === MOTIONS.momonga
     ? ['rice-making', 'buddy-drag', 'jump']
     : ['typing', 'typingFast', 'enter'];
@@ -153,7 +156,8 @@ let manualWork = false, aiRun = false, externalCodex = false;
 cy.onCodexActivity?.(active => { externalCodex = active === true; applyActivity(); });
 const motionLabel = document.getElementById('motion-label');
 function showMotionLabel(id = charA.id) {
-  motionLabel.textContent = motionLine(id, charMeta[id], shownView);
+  const line = motionLine(id, charMeta[id], shownView);
+  motionLabel.textContent = shownView === 'ai' && !line.includes('AI') ? 'AI 작업 중 · '+line : line;
   motionLabel.title = statusNames[shownView];
 }
 showMotionLabel();
@@ -226,11 +230,11 @@ const STUDY_ROTATE_MS = 10_000;
 let studyRotate = null;
 function clipOf(kind) {
   const pack = ambientPack();
-  if (kind === 'ai') return pack?.all[pack === MOTIONS.momonga ? 'directing' : 'following-fast'];
+  if (kind === 'ai') return pack?.ai ?? pack?.all?.[pack === MOTIONS.momonga ? 'directing' : 'following-fast'];
   if (kind === 'dancing') return clipFor(charA, danceClipOf(act), danceVariantOf(act));
   if (kind === 'studying') {
     const study = clipFor(charA, 'study', studyVariant);
-    if (study?.kind === 'video' || !pack) return study;
+    if (study?.kind === 'video' || !pack?.all) return study;
     return pack.all[pack === MOTIONS.momonga ? 'following' : 'following-slow'];
   }
   return ambientClip(kind);

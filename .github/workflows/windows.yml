@@ -50,5 +50,5 @@ jobs:
           else
             gh release create "$T" $FILES --repo "${{ github.repository }}" --latest=false \
               --title "치이카와 매니저 v$V (Windows)" \
-              --notes "윈도우 10·11용이에요. 설치는 AI(Claude Code·Codex)에게 「이 저장소 내 PC에 설치해줘. AGENTS.md 대로 해줘」라고 하거나, 저장소 폴더에서 powershell -ExecutionPolicy Bypass -File ops\\setup-win.ps1 을 실행하세요. 처음 실행할 때 「Windows의 PC 보호」 창이 뜨면 「추가 정보」 → 「실행」."
+              --notes-file "../../../docs/releases/v$V.md"
           fi

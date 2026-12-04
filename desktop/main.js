@@ -1,3 +1,4 @@
+import {installBundledPresets} from './src/bundled-presets.js';
 import { setupMeetings } from './src/meeting-window.js';
 let meetingsUi;
 import { setupWorkConnections } from "./src/work-connections.js";
@@ -2579,10 +2580,12 @@ if (SQUIRREL) {
   app.on('session-created', noSpellcheck);
   let typingHelper = null;
   function startTypingActivity() {
-    if (process.platform !== 'darwin') return;
-    const file = app.isPackaged ? path.join(process.resourcesPath, 'bin', 'typing-activity') : path.join(__dirname, 'native', 'typing-activity');
+    if (!['win32','darwin'].includes(process.platform)) return;
+    const windows = process.platform === 'win32';
+    const name = windows ? 'typing-activity.exe' : 'typing-activity';
+    const file = app.isPackaged ? path.join(process.resourcesPath,'bin',name) : path.join(__dirname,'native',name);
     if (!fs.existsSync(file)) return;
-    typingHelper = spawn(file, [], { stdio: ['ignore', 'pipe', 'ignore'] });
+    typingHelper = spawn(file, windows ? [String(process.pid)] : [], { windowsHide:true, stdio:['ignore','pipe','ignore'] });
     let pending = '';
     typingHelper.stdout.on('data', chunk => {
       pending += chunk.toString();
@@ -2598,6 +2601,10 @@ if (SQUIRREL) {
   }
   app.on('before-quit', () => { typingHelper?.kill(); typingHelper = null; });
   app.whenReady().then(() => {
+    if (app.isPackaged) {
+      try { installBundledPresets(path.join(process.resourcesPath,'assets','presets','characters'), AGENT_HOME); }
+      catch (err) { console.warn('[presets]',err.code || '설치 실패'); }
+    }
     noSpellcheck(session.defaultSession); // 창보다 먼저
     const firstRun = !fs.existsSync(statePath()); // 이 앱 저장소를 처음 쓴다 → 마법사를 바로 연다
     loadState();

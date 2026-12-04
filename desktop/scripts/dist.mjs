@@ -1,3 +1,4 @@
+import {stagePresets} from './bundled-presets.mjs';
 import { buildMeetingAudio } from './build-meeting-audio.mjs';
 // 배포용 dmg 만들기: 데몬(agent/)까지 든 「시사.app」 → ad-hoc 서명 → hdiutil 로 「시사.app + 응용 프로그램 바로가기」 dmg.
 // 사용: npm run dist                 (이 맥의 아키텍처: 애플 실리콘이면 arm64)
@@ -86,6 +87,7 @@ step('캐릭터 그림 준비');
 execFileSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), 'sync-character-lines.mjs')], { stdio: 'inherit' });
 const ASSETS = path.join(STAGE, 'assets');
 fs.cpSync(path.join(REPO, 'assets'), ASSETS, { recursive: true, filter: (src) => path.basename(src) !== '.DS_Store' });
+stagePresets(ASSETS);
 
 // 3) 아이콘: 개인 그림(~/.cy-agent/assets)이 아니라 레포 그림으로
 step('아이콘 만들기');
